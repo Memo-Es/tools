@@ -1,7 +1,7 @@
 {
   "name": "tools",
   "private": true,
-  "workspaces": ["design-system", "invoices"],
+  "workspaces": ["design-system", "invoices", "invoices-mcp"],
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "npm run check -w tools-design-system"

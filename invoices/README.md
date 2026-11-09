@@ -41,6 +41,10 @@ The total is written out in words, the way Mexican receipts do: *CIENTO NOVENTA 
 
 Open `/?demo=mono` (or `editorial`, `grotesk`, `receipt`) in dev to load sample data. This replaces the current draft.
 
+### From a chat
+
+[`../invoices-mcp`](../invoices-mcp) is an MCP server for this app, so a chat client can fill the form and save the PDF for you: a client name and a couple of line items, the same as above, said instead of typed.
+
 ## How it works
 
 - Vite, React and TypeScript, no backend. `npm run build` makes a static site in `dist/` that can go on any static host.
