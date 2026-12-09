@@ -6,6 +6,8 @@ An MCP server for [invoices](../invoices), so I can say "invoice Acme Studio for
 
 Invoices has no backend. Everything it knows lives in one browser's localStorage, which is right for a tool I open and fill in by hand, and wrong for a tool I want to drive from a chat. This gives a chat client the same form, through a real page instead of a copy of its rules.
 
+It runs on the computer where the chat client is. [`../invoices-hosted`](../invoices-hosted) is the same five tools on Vercel, added to Claude by its address.
+
 ## Usage
 
 ```sh

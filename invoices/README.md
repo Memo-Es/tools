@@ -43,7 +43,7 @@ Open `/?demo=mono` (or `editorial`, `grotesk`, `receipt`) in dev to load sample 
 
 ### From a chat
 
-[`../invoices-mcp`](../invoices-mcp) is an MCP server for this app, so a chat client can fill the form and save the PDF for you: a client name and a couple of line items, the same as above, said instead of typed.
+[`../invoices-mcp`](../invoices-mcp) is an MCP server for this app, so a chat client can fill the form and save the PDF for you: a client name and a couple of line items, the same as above, said instead of typed. [`../invoices-hosted`](../invoices-hosted) does the same from Vercel, so Claude can use it by adding an address instead of installing anything.
 
 ## How it works
 

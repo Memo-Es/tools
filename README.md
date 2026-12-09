@@ -34,11 +34,12 @@ That builds the whole site into `dist/` the way it is deployed. To work on one t
 - Every playground links `design-system/dist/index.css` last in its `<head>` and has `class="mt-play"` on `<html>`. That switches on the playground layer in the design system, which restyles the control panel all the playgrounds share (`.panel`, `.section`, `.field`, `.select-chip`, `.btn` and the rest) without touching their markup or their artwork.
 - npm workspaces link `design-system/` into invoices, so invoices always uses the design system in this repo rather than a published copy.
 - `vercel.json` tells Vercel to run that build and serve `dist/`, with trailing slashes on so each tool's relative paths resolve. It also sets no framework, because Vercel otherwise sees Vite in `invoices/` and builds that folder alone. The project's Root Directory must stay empty for the same reason.
+- `invoices-mcp/` and `invoices-hosted/` are two MCP servers for invoices, one that runs on a computer and one that runs on Vercel. They are not part of the site. `invoices-mcp` is a workspace, and `invoices-hosted` is not: it has its own `package.json` and lockfile, and it deploys as its own Vercel project with the Root Directory set to `invoices-hosted`.
 - Color wheel, point cloud, typography, liquid glass, line scale and animated orb came in with their full history. Invoices came in as a single snapshot, because its earlier history has my own details in the sample data.
 
 ## Limits
 
-- travel-planner and rfc-api are not in here. The planner is a Next.js app with a database and sign in, which needs its own deploy, and rfc-api is an API with no interface.
+- travel-planner and rfc-api are not in here. The planner is a Next.js app with a database and sign in, which needs its own deploy, and rfc-api is an API with no interface. `invoices-hosted` is the one thing in here that needs its own deploy.
 - The text boxes where you type the words a tool animates keep the tool's own typeface and size, since they preview the type.
 - Point cloud loads three.js from jsDelivr, and pixelated text and line scale load React and Babel from unpkg, so those three need those CDNs to be reachable.
 - `typography/pixelated-text/project/fonts/` has PP Editorial New font files that were already in the public typography repo. Check that their licence allows that before relying on it.
