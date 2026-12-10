@@ -11,7 +11,7 @@ A connector that lets Claude make my invoices and receipts, added by its address
 Set it up once.
 
 1. In Vercel, add a new project from this repo and set its Root Directory to `invoices-hosted`. The project for the tools site is a different one, and its Root Directory stays empty.
-2. In the new project's Storage tab, create an Upstash Redis store and connect it to the project. That adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
+2. In the new project's Storage tab, create a Redis store and connect it to the project. The free one is enough. That adds `REDIS_URL`. An Upstash store works too, and adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` instead.
 3. In Settings, Environment Variables, add `OWNER_PASSWORD`, which is the password you type when Claude connects. Then redeploy.
 4. Open the project's address. If something above is missing, the page says which.
 5. In Claude, go to Settings, Connectors, and add a custom connector with the address followed by `/mcp`. Claude opens a page that asks for the password.
@@ -33,7 +33,7 @@ Settings, all in the Vercel project:
 | | |
 | --- | --- |
 | `OWNER_PASSWORD` | required, the password for connecting |
-| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | required, set by the Redis store |
+| `REDIS_URL`, or `KV_REST_API_URL` and `KV_REST_API_TOKEN` | required, set by the Redis store |
 | `INVOICES_URL` | optional, defaults to `https://tools.memoesparza.com/invoices/` |
 
 To run it on a laptop:
@@ -50,7 +50,7 @@ That serves it on http://localhost:3001. `ALLOW_MEMORY_STORE` keeps everything i
 
 - It is a Next.js project with route handlers and no pages. `/mcp` is the MCP endpoint, and every request builds its own server, so nothing is kept in the function between requests.
 - Signing in is the flow the travel planner has (`src/lib/oauth.ts` there). Claude registers itself, sends me to `/oauth/authorize` for the password, and trades the code for tokens with PKCE. There is one owner and one password, so there are no accounts. Tokens are random and only their SHA-256 hashes are stored, five wrong passwords lock an address out for 15 minutes, and refreshing a token replaces both halves of its pair.
-- A function forgets everything when it ends and the app has no backend, so one Redis holds the sender details, saved clients, the next numbers, the last draft, the PDFs and the sign in state. It is reached over HTTPS with Upstash's REST API.
+- A function forgets everything when it ends and the app has no backend, so one Redis holds the sender details, saved clients, the next numbers, the last draft, the PDFs and the sign in state. It is reached with `REDIS_URL` over a normal connection, opened for each command because a function can be frozen between requests, or with Upstash's REST API when those variables are there.
 - Each document starts a Chromium (`@sparticuz/chromium` with `puppeteer-core`), opens the real app at `INVOICES_URL`, and prints to PDF the way SAVE_PDF does. Chromium's print to PDF already applies the app's `@media print` rule, which swaps the form for the plain paper.
 - The settings and the invoice are put in localStorage before the app's first script runs. The app writes its own empty defaults while it starts, and values set after that can be written over, which gave a blank invoice when I set them after loading.
 - Numbers are read, used and advanced in separate steps, so a lock in Redis lets one document be made at a time. A second one is told to try again, and the lock lets go by itself after 90 seconds.

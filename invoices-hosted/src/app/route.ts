@@ -10,16 +10,16 @@ export async function GET(req: Request) {
   const missing: string[] = []
   if (!process.env.OWNER_PASSWORD) missing.push('OWNER_PASSWORD, the password you will type when Claude connects')
   const redis = redisEnv()
-  if (!redis.url || !redis.token) {
+  if (!((redis.url && redis.token) || redis.tcp)) {
     const seen = Object.keys(process.env).filter((k) => /KV|REDIS|UPSTASH|STORAGE/i.test(k))
     missing.push(
-      'a Redis store (Storage, Upstash Redis), which sets KV_REST_API_URL and KV_REST_API_TOKEN. ' +
+      'a Redis store connected to this project, which sets REDIS_URL. ' +
         (seen.length ? `Variables here that look related: ${seen.join(', ')}.` : 'No variables here look related, so the store is not connected to this project for Production.'),
     )
   }
   // Variables being present doesn't mean the store answers, so write and read
   // one key, and say what went wrong if it can't.
-  if (redis.url && redis.token) {
+  if ((redis.url && redis.token) || redis.tcp) {
     try {
       const store = getStore()
       await store.set('health:ping', 'ok', 60)

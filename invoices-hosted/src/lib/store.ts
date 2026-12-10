@@ -8,6 +8,8 @@
 // on a laptop and to test it, and which a deploy refuses to use because it
 // would forget everything on the next request.
 
+import { createClient } from 'redis'
+
 export interface Store {
   get(key: string): Promise<string | null>
   set(key: string, value: string, ttlSeconds?: number): Promise<void>
@@ -64,6 +66,58 @@ class UpstashStore implements Store {
     const count = Number(await this.run(['INCR', key]))
     if (count === 1 && ttlSeconds) await this.run(['EXPIRE', key, ttlSeconds])
     return count
+  }
+}
+
+/**
+ * A Redis reached over a normal connection (REDIS_URL), which is what Vercel's
+ * Redis store sets. A function can be frozen between requests, which leaves an
+ * open socket dead, so each command opens its own short connection.
+ */
+function tcpClient(url: string) {
+  return createClient({ url, socket: { connectTimeout: 8000, reconnectStrategy: false } })
+}
+
+class TcpStore implements Store {
+  constructor(private url: string) {}
+
+  private async run<T>(fn: (c: ReturnType<typeof tcpClient>) => Promise<T>): Promise<T> {
+    const client = tcpClient(this.url)
+    client.on('error', () => {})
+    await client.connect()
+    try {
+      return await fn(client)
+    } finally {
+      client.destroy()
+    }
+  }
+
+  async get(key: string) {
+    return this.run((c) => c.get(key))
+  }
+
+  async set(key: string, value: string, ttlSeconds?: number) {
+    await this.run((c) => (ttlSeconds ? c.set(key, value, { EX: ttlSeconds }) : c.set(key, value)))
+  }
+
+  async setIfAbsent(key: string, value: string, ttlSeconds: number) {
+    return (await this.run((c) => c.set(key, value, { NX: true, EX: ttlSeconds }))) === 'OK'
+  }
+
+  async del(key: string) {
+    await this.run((c) => c.del(key))
+  }
+
+  async getdel(key: string) {
+    return this.run((c) => c.getDel(key))
+  }
+
+  async incr(key: string, ttlSeconds?: number) {
+    return this.run(async (c) => {
+      const count = await c.incr(key)
+      if (count === 1 && ttlSeconds) await c.expire(key, ttlSeconds)
+      return count
+    })
   }
 }
 
@@ -125,7 +179,9 @@ export function redisEnv() {
   const find = (exact: string[], suffix: RegExp) =>
     exact.map((n) => env[n]).find(Boolean) ??
     Object.entries(env).find(([k, v]) => v && suffix.test(k) && !/READ_ONLY/.test(k))?.[1]
+  const tcp = find(['REDIS_URL'], /REDIS_URL$/)
   return {
+    tcp,
     url: find(['KV_REST_API_URL', 'UPSTASH_REDIS_REST_URL'], /(KV_REST_API_URL|UPSTASH_REDIS_REST_URL)$/),
     token: find(['KV_REST_API_TOKEN', 'UPSTASH_REDIS_REST_TOKEN'], /(KV_REST_API_TOKEN|UPSTASH_REDIS_REST_TOKEN)$/),
   }
@@ -136,10 +192,12 @@ const globalForStore = globalThis as unknown as { __invoicesStore?: Store }
 
 export function getStore(): Store {
   if (globalForStore.__invoicesStore) return globalForStore.__invoicesStore
-  const { url, token } = redisEnv()
+  const { url, token, tcp } = redisEnv()
   let store: Store
   if (url && token) {
     store = new UpstashStore(url, token)
+  } else if (tcp) {
+    store = new TcpStore(tcp)
   } else if (process.env.NODE_ENV === 'production' && !process.env.ALLOW_MEMORY_STORE) {
     throw new Error(
       'Storage is not set up. Add a Redis store to this project in Vercel (Storage, Upstash Redis) so KV_REST_API_URL and KV_REST_API_TOKEN exist.',
