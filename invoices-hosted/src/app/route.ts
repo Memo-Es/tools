@@ -1,7 +1,7 @@
 // What someone sees opening the bare address. It says what is still missing
 // from the setup, by name and never by value, because a connector that fails
 // to connect doesn't say why.
-import { getStore } from '@/lib/store'
+import { getStore, redisEnv } from '@/lib/store'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,12 +9,17 @@ export async function GET(req: Request) {
   const origin = new URL(req.url).origin
   const missing: string[] = []
   if (!process.env.OWNER_PASSWORD) missing.push('OWNER_PASSWORD, the password you will type when Claude connects')
-  if (!(process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL)) {
-    missing.push('a Redis store (Storage, Upstash Redis), which sets KV_REST_API_URL and KV_REST_API_TOKEN')
+  const redis = redisEnv()
+  if (!redis.url || !redis.token) {
+    const seen = Object.keys(process.env).filter((k) => /KV|REDIS|UPSTASH|STORAGE/i.test(k))
+    missing.push(
+      'a Redis store (Storage, Upstash Redis), which sets KV_REST_API_URL and KV_REST_API_TOKEN. ' +
+        (seen.length ? `Variables here that look related: ${seen.join(', ')}.` : 'No variables here look related, so the store is not connected to this project for Production.'),
+    )
   }
   // Variables being present doesn't mean the store answers, so write and read
   // one key, and say what went wrong if it can't.
-  if (process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL) {
+  if (redis.url && redis.token) {
     try {
       const store = getStore()
       await store.set('health:ping', 'ok', 60)

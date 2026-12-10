@@ -115,13 +115,28 @@ class MemoryStore implements Store {
   }
 }
 
+/**
+ * The REST address and token of the Redis store. Vercel's Upstash integration
+ * can add a prefix of the owner's choosing, as in STORAGE_KV_REST_API_URL, so
+ * any variable ending the same way counts, and the read only token never does.
+ */
+export function redisEnv() {
+  const env = process.env
+  const find = (exact: string[], suffix: RegExp) =>
+    exact.map((n) => env[n]).find(Boolean) ??
+    Object.entries(env).find(([k, v]) => v && suffix.test(k) && !/READ_ONLY/.test(k))?.[1]
+  return {
+    url: find(['KV_REST_API_URL', 'UPSTASH_REDIS_REST_URL'], /(KV_REST_API_URL|UPSTASH_REDIS_REST_URL)$/),
+    token: find(['KV_REST_API_TOKEN', 'UPSTASH_REDIS_REST_TOKEN'], /(KV_REST_API_TOKEN|UPSTASH_REDIS_REST_TOKEN)$/),
+  }
+}
+
 // Shared across route modules, which a dev server compiles separately.
 const globalForStore = globalThis as unknown as { __invoicesStore?: Store }
 
 export function getStore(): Store {
   if (globalForStore.__invoicesStore) return globalForStore.__invoicesStore
-  const url = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL
-  const token = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN
+  const { url, token } = redisEnv()
   let store: Store
   if (url && token) {
     store = new UpstashStore(url, token)
