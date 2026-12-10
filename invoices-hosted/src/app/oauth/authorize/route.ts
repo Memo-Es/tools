@@ -107,11 +107,34 @@ export async function GET(req: Request) {
   return page(form(params, check.request.client.name))
 }
 
+/**
+ * Whether the form was sent from this site. The browser says where it came
+ * from, and the address the function sees can differ from the one in the
+ * browser behind Vercel's proxy, so any host the request carries counts, and
+ * so does the browser's own same origin marker.
+ */
+function fromThisSite(req: Request): boolean {
+  if (req.headers.get('sec-fetch-site') === 'same-origin') return true
+  const from = req.headers.get('origin')
+  if (!from) return true
+  let host: string
+  try {
+    host = new URL(from).host
+  } catch {
+    return false
+  }
+  const hosts = [
+    ...(req.headers.get('x-forwarded-host') ?? '').split(','),
+    req.headers.get('host') ?? '',
+    new URL(req.url).host,
+  ].map((h) => h.trim())
+  return hosts.includes(host)
+}
+
 export async function POST(req: Request) {
   const origin = originOf(req)
   // A form on another site could post here; the browser says where it came from.
-  const from = req.headers.get('origin')
-  if (from && from !== origin) return new Response('Forbidden', { status: 403 })
+  if (!fromThisSite(req)) return new Response('Forbidden', { status: 403 })
   if (!passwordConfigured()) {
     return page('<h1>Not set up yet</h1><p>Add an OWNER_PASSWORD to this project in Vercel, then connect again.</p>', 503)
   }
