@@ -1,12 +1,27 @@
 // What someone sees opening the bare address. It says what is still missing
 // from the setup, by name and never by value, because a connector that fails
 // to connect doesn't say why.
-export function GET(req: Request) {
+import { getStore } from '@/lib/store'
+
+export const dynamic = 'force-dynamic'
+
+export async function GET(req: Request) {
   const origin = new URL(req.url).origin
   const missing: string[] = []
   if (!process.env.OWNER_PASSWORD) missing.push('OWNER_PASSWORD, the password you will type when Claude connects')
   if (!(process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL)) {
     missing.push('a Redis store (Storage, Upstash Redis), which sets KV_REST_API_URL and KV_REST_API_TOKEN')
+  }
+  // Variables being present doesn't mean the store answers, so write and read
+  // one key, and say what went wrong if it can't.
+  if (process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL) {
+    try {
+      const store = getStore()
+      await store.set('health:ping', 'ok', 60)
+      if ((await store.get('health:ping')) !== 'ok') throw new Error('wrote a key and could not read it back')
+    } catch (e) {
+      missing.push(`a working Redis connection, because it failed with: ${String(e instanceof Error ? e.message : e).slice(0, 200).replace(/</g, '&lt;')}`)
+    }
   }
   const setup = missing.length
     ? `<p><strong>Not finished.</strong> This project still needs:</p><ul>${missing.map((m) => `<li>${m}</li>`).join('')}</ul>`

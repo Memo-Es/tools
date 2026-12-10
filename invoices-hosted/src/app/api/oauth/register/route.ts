@@ -43,11 +43,18 @@ export async function POST(req: Request) {
       ? body.client_name.trim().slice(0, 80)
       : 'An app'
 
-  const { client, secret } = await createClient({
-    name,
-    redirectUris: uris as string[],
-    withSecret: method !== 'none',
-  })
+  let created: Awaited<ReturnType<typeof createClient>>
+  try {
+    created = await createClient({
+      name,
+      redirectUris: uris as string[],
+      withSecret: method !== 'none',
+    })
+  } catch (e) {
+    console.error('register failed', e)
+    return oauthError('server_error', e instanceof Error ? e.message : 'Could not save the client', 500)
+  }
+  const { client, secret } = created
 
   return json(
     {
