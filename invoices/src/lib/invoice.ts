@@ -16,6 +16,8 @@ export const defaultSettings: Settings = {
   next: 1,
   receiptPrefix: 'REC-',
   receiptNext: 1,
+  estimatePrefix: 'EST-',
+  estimateNext: 1,
   template: 'grotesk',
   sender: emptySender,
 }
@@ -25,12 +27,29 @@ export function formatNumber(prefix: string, n: number) {
 }
 
 export function nextNumber(settings: Settings, kind: Kind) {
-  return kind === 'receipt'
-    ? formatNumber(settings.receiptPrefix, settings.receiptNext)
-    : formatNumber(settings.prefix, settings.next)
+  if (kind === 'receipt') return formatNumber(settings.receiptPrefix, settings.receiptNext)
+  if (kind === 'estimate') return formatNumber(settings.estimatePrefix, settings.estimateNext)
+  return formatNumber(settings.prefix, settings.next)
 }
 
 export const invoiceNote = 'Payment due within 14 days. Thank you.'
+export const estimateNote = 'This estimate is valid for 30 days.'
+
+// Days an estimate stays valid when none is chosen.
+export const estimateDays = 30
+
+// The notes a new document of each kind starts with.
+export function defaultNote(kind: Kind) {
+  return kind === 'estimate' ? estimateNote : kind === 'receipt' ? '' : invoiceNote
+}
+
+// The words that change between an invoice and an estimate. Receipts have
+// their own text in receipt.ts.
+export function docWords(kind: Kind) {
+  return kind === 'estimate'
+    ? { title: 'Estimate', billTo: 'Prepared for', due: 'Valid until', date: 'Estimate Date', number: 'Estimate Number', short: 'Estimate-No.' }
+    : { title: 'Invoice', billTo: 'Bill to', due: 'Due', date: 'Invoice Date', number: 'Invoice Number', short: 'Invoice-No.' }
+}
 
 export const defaultReceipt: ReceiptFields = {
   role: 'payee',
@@ -64,13 +83,13 @@ export function newInvoice(settings: Settings, previous?: Invoice): Invoice {
     receipt: { ...defaultReceipt, ...previous?.receipt },
     number: nextNumber(settings, kind),
     issued,
-    due: addDays(issued, 14),
+    due: addDays(issued, kind === 'estimate' ? estimateDays : 14),
     currency: previous?.currency ?? 'MXN',
     client: emptyParty,
     items: [newItem()],
     taxLabel: previous?.taxLabel ?? 'IVA',
     taxRate: previous?.taxRate ?? null,
-    notes: previous?.notes ?? invoiceNote,
+    notes: previous?.notes ?? defaultNote(kind),
   }
 }
 

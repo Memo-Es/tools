@@ -1,6 +1,6 @@
 # invoices-hosted
 
-A connector that lets Claude make my invoices and receipts, added by its address like any other connector, with nothing installed on my computer.
+A connector that lets Claude make my invoices, estimates and receipts, added by its address like any other connector, with nothing installed on my computer.
 
 ## Why
 
@@ -18,12 +18,13 @@ Set it up once.
 
 Then ask for things in a chat. Start with your own details if they aren't saved yet: "set my sender details to ...". After that, "invoice Acme Studio for the website design, $2,200" is enough.
 
-Tools, the same five as in `invoices-mcp`:
+Tools, the same six as in `invoices-mcp`:
 
-- **get_sender** your saved FROM details and the next invoice and receipt numbers.
+- **get_sender** your saved FROM details and the next invoice, estimate and receipt numbers.
 - **set_sender** update them. They are saved for every document after.
 - **list_clients** clients and people you have invoiced or issued a receipt to before.
 - **create_invoice** a client and line items in, a link to the PDF out. Advances the invoice number.
+- **create_estimate** a client and line items in, a link to the PDF out. It shows a valid until date (30 days unless `validForDays` says otherwise) and no bank details. Advances the estimate number.
 - **create_receipt** a role (payee or payer), the other party, and either items or a flat amount. Advances the receipt number.
 
 A client given by name alone reuses their saved address and tax id. The link opens the PDF and works for 30 days.

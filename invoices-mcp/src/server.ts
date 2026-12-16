@@ -1,11 +1,13 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import {
+  createEstimate,
   createInvoice,
   createReceipt,
   getSender,
   listClients,
   setSender,
+  type CreateEstimateInput,
   type CreateInvoiceInput,
   type CreateReceiptInput,
 } from './actions.js'
@@ -38,7 +40,7 @@ export function registerTools(server: McpServer) {
     {
       title: 'Get your FROM details',
       description:
-        'Your saved sender details (name, address, tax id, bank, mark) and the invoice/receipt numbers that will be used next.',
+        'Your saved sender details (name, address, tax id, bank, mark) and the invoice, estimate and receipt numbers that will be used next.',
       inputSchema: {},
     },
     async () => {
@@ -114,6 +116,37 @@ export function registerTools(server: McpServer) {
     async (args) => {
       try {
         const result = await createInvoice(args as CreateInvoiceInput)
+        return text(
+          `Saved ${result.number} for ${args.client.name}: ${result.currency} ${result.total.toFixed(2)}\n${result.file}`,
+        )
+      } catch (err) {
+        return errorText(err)
+      }
+    },
+  )
+
+  server.registerTool(
+    'create_estimate',
+    {
+      title: 'Create an estimate',
+      description:
+        'Creates an estimate (a quote) with your saved FROM details, a client and line items, renders it with the real app, and saves the PDF. It shows a valid until date instead of a due date and leaves out the bank details. Advances the estimate number, which is counted apart from invoices.',
+      inputSchema: {
+        client: Party,
+        items: z.array(Item).min(1),
+        currency: z.string().optional().describe('ISO code, e.g. MXN, USD. Defaults to the last one used.'),
+        taxLabel: z.string().optional().describe('Defaults to "IVA".'),
+        taxRate: z.number().nullable().optional().describe('Percent, e.g. 16. Omit or null for no tax.'),
+        validForDays: z.number().optional().describe('How many days from the issue date the estimate stays valid. Defaults to 30.'),
+        issued: z.string().optional().describe('ISO date. Defaults to today.'),
+        notes: z.string().optional(),
+        template: z.enum(['editorial', 'mono', 'grotesk']).optional().describe('Defaults to your saved template.'),
+        number: z.string().optional().describe('Override the estimate number instead of using the next one.'),
+      },
+    },
+    async (args) => {
+      try {
+        const result = await createEstimate(args as CreateEstimateInput)
         return text(
           `Saved ${result.number} for ${args.client.name}: ${result.currency} ${result.total.toFixed(2)}\n${result.file}`,
         )

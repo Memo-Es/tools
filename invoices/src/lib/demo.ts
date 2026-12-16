@@ -1,7 +1,7 @@
 import { defaultSettings, newInvoice } from './invoice'
 import type { Invoice, Settings, TemplateId } from './types'
 
-// Dev only: open /?demo=mono (or editorial, grotesk, receipt) to fill the app with sample data.
+// Dev only: open /?demo=mono (or editorial, grotesk, receipt, estimate) to fill the app with sample data.
 // Every name, address and number here is made up.
 export function seedDemo(template: string) {
   const settings: Settings = {
@@ -60,6 +60,13 @@ export function seedDemo(template: string) {
     items: [{ id: 'r', description: 'Renta mensual', detail: 'Noviembre 2025 – octubre 2026', qty: 12, price: 16209 }],
     notes: '',
   }
+  const estimate: Invoice = {
+    ...invoice,
+    kind: 'estimate',
+    number: 'EST-0001',
+    due: '2026-10-31',
+    notes: 'This estimate is valid for 30 days.',
+  }
   localStorage.setItem('invoices.settings', JSON.stringify(settings))
-  localStorage.setItem('invoices.draft', JSON.stringify(template === 'receipt' ? receipt : invoice))
+  localStorage.setItem('invoices.draft', JSON.stringify(template === 'receipt' ? receipt : template === 'estimate' ? estimate : invoice))
 }

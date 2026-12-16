@@ -1,8 +1,9 @@
-import { amount, lines, money, qty, shortDate, totals } from '../lib/invoice'
+import { amount, docWords, lines, money, qty, shortDate, totals } from '../lib/invoice'
 import type { TemplateProps } from '../lib/types'
 
 export function Mono({ invoice, sender }: TemplateProps) {
   const t = totals(invoice)
+  const words = docWords(invoice.kind)
   const senderLine = [sender.name, ...lines(sender.address)].join(', ')
 
   return (
@@ -27,11 +28,11 @@ export function Mono({ invoice, sender }: TemplateProps) {
           <div className="m">{shortDate(invoice.issued)}</div>
         </div>
         <div>
-          <div className="mo-label">Invoice-No.</div>
+          <div className="mo-label">{words.short}</div>
           <div className="m">{invoice.number}</div>
         </div>
         <div>
-          <div className="mo-label">Due</div>
+          <div className="mo-label">{words.due}</div>
           <div className="m">{shortDate(invoice.due)}</div>
         </div>
         <div>
@@ -110,9 +111,10 @@ export function Mono({ invoice, sender }: TemplateProps) {
         </div>
         <div>
           {sender.taxId && <div>{sender.taxId}</div>}
-          {lines(sender.bank).map((l, i) => (
-            <div key={i}>{l}</div>
-          ))}
+          {invoice.kind !== 'estimate' &&
+            lines(sender.bank).map((l, i) => (
+              <div key={i}>{l}</div>
+            ))}
         </div>
       </div>
     </div>

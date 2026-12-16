@@ -1,5 +1,5 @@
 export type TemplateId = 'editorial' | 'mono' | 'grotesk'
-export type Kind = 'invoice' | 'receipt'
+export type Kind = 'invoice' | 'receipt' | 'estimate'
 export type Lang = 'es' | 'en'
 
 export interface Party {
@@ -36,6 +36,7 @@ export interface ReceiptFields {
   place: string
 }
 
+// An estimate reuses the invoice fields. `due` holds the date it is valid until.
 export interface Invoice {
   kind: Kind
   receipt: ReceiptFields
@@ -55,6 +56,8 @@ export interface Settings {
   next: number
   receiptPrefix: string
   receiptNext: number
+  estimatePrefix: string
+  estimateNext: number
   template: TemplateId
   sender: Sender
 }

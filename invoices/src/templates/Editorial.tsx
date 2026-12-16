@@ -1,8 +1,10 @@
-import { amount, lines, longDate, markOf, money, qty, totals } from '../lib/invoice'
+import { amount, docWords, lines, longDate, markOf, money, qty, totals } from '../lib/invoice'
 import type { TemplateProps } from '../lib/types'
 
 export function Editorial({ invoice, sender }: TemplateProps) {
   const t = totals(invoice)
+  const words = docWords(invoice.kind)
+  const estimate = invoice.kind === 'estimate'
   const contact = [
     ['Phone', sender.phone],
     ['Mail', sender.email],
@@ -13,7 +15,9 @@ export function Editorial({ invoice, sender }: TemplateProps) {
     <div className="paper ed">
       <div className="ed-top sans">
         <span>{sender.name}</span>
-        <span>Invoice {invoice.number}</span>
+        <span>
+          {words.title} {invoice.number}
+        </span>
         <span>{longDate(invoice.issued)}</span>
       </div>
       <dl className="ed-contact sans">
@@ -32,7 +36,7 @@ export function Editorial({ invoice, sender }: TemplateProps) {
       </div>
 
       <div className="ed-billto sans">
-        <span className="ed-label">Bill to</span>
+        <span className="ed-label">{words.billTo}</span>
         <div>
           <strong>{invoice.client.name}</strong>
           {lines(invoice.client.address).map((l, i) => (
@@ -90,11 +94,11 @@ export function Editorial({ invoice, sender }: TemplateProps) {
 
       <div className="ed-bottom">
         <div className="ed-due">
-          Due {longDate(invoice.due)} · {money(t.total, invoice.currency)}
+          {words.due} {longDate(invoice.due)} · {money(t.total, invoice.currency)}
         </div>
         <div className="ed-pay sans">
           <div>
-            Please issue payment to:
+            {estimate ? 'Prepared by:' : 'Please issue payment to:'}
             <br />
             {sender.name}
             {sender.taxId && (
@@ -105,9 +109,10 @@ export function Editorial({ invoice, sender }: TemplateProps) {
             )}
           </div>
           <div>
-            {lines(sender.bank).map((l, i) => (
-              <div key={i}>{l}</div>
-            ))}
+            {!estimate &&
+              lines(sender.bank).map((l, i) => (
+                <div key={i}>{l}</div>
+              ))}
           </div>
           <div>
             {lines(sender.address).map((l, i) => (
