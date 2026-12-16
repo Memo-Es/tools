@@ -2,8 +2,9 @@ import { useEffect, type ReactNode } from 'react'
 import {
   addDays,
   currencies,
+  defaultNote,
   defaultSettings,
-  invoiceNote,
+  estimateDays,
   money,
   newInvoice,
   newItem,
@@ -44,6 +45,7 @@ export function App() {
 
   const sender = settings.sender
   const isReceipt = invoice.kind === 'receipt'
+  const isEstimate = invoice.kind === 'estimate'
   const Template = isReceipt
     ? Receipt
     : (templates.find((t) => t.id === settings.template)?.component ?? templates[0].component)
@@ -66,7 +68,15 @@ export function App() {
       ...inv,
       kind,
       number: nextNumber(settings, kind),
-      notes: kind === 'receipt' && inv.notes === invoiceNote ? '' : inv.notes,
+      // The default note and the due date follow the kind, so an estimate gets its
+      // 30 days. Anything typed over them stays.
+      notes: inv.kind !== 'receipt' && inv.notes === defaultNote(inv.kind) ? defaultNote(kind) : inv.notes,
+      due:
+        kind === 'estimate'
+          ? addDays(inv.issued, estimateDays)
+          : inv.kind === 'estimate' && kind === 'invoice'
+            ? addDays(inv.issued, 14)
+            : inv.due,
     }))
 
   const pickClient = (name: string) => {
@@ -84,7 +94,13 @@ export function App() {
   const savePdf = () => {
     // Advance the counter the first time this number is issued.
     if (invoice.number === upcoming) {
-      setSettings((s) => (isReceipt ? { ...s, receiptNext: s.receiptNext + 1 } : { ...s, next: s.next + 1 }))
+      setSettings((s) =>
+        isReceipt
+          ? { ...s, receiptNext: s.receiptNext + 1 }
+          : isEstimate
+            ? { ...s, estimateNext: s.estimateNext + 1 }
+            : { ...s, next: s.next + 1 },
+      )
     }
     if (invoice.client.name.trim()) {
       setClients((list) => [invoice.client, ...list.filter((c) => c.name !== invoice.client.name)])
@@ -114,7 +130,7 @@ export function App() {
           <span className="dim">({invoice.number})</span>
           <span className="dots" />
           <nav className="switch">
-            {(['invoice', 'receipt'] as const).map((k) => (
+            {(['invoice', 'estimate', 'receipt'] as const).map((k) => (
               <button key={k} className={invoice.kind === k ? 'on' : ''} onClick={() => setKind(k)}>
                 [{k.toUpperCase()}]
               </button>
@@ -149,7 +165,7 @@ export function App() {
           </div>
 
           <div className="form-pane">
-            <Section title={!isReceipt ? 'BILL_TO' : receipt.role === 'payee' ? 'RECEIVED_FROM' : 'PAID_TO'}>
+            <Section title={isEstimate ? 'PREPARED_FOR' : !isReceipt ? 'BILL_TO' : receipt.role === 'payee' ? 'RECEIVED_FROM' : 'PAID_TO'}>
               {isReceipt && (
                 <div className="chips first">
                   <span className="dim">I_AM:</span>
@@ -194,7 +210,7 @@ export function App() {
               </div>
             </Section>
 
-            <Section title={isReceipt ? 'RECEIPT' : 'INVOICE'}>
+            <Section title={isReceipt ? 'RECEIPT' : isEstimate ? 'ESTIMATE' : 'INVOICE'}>
               <div className="grid">
                 <Field label="NUMBER">
                   <input value={invoice.number} onChange={(e) => edit({ number: e.target.value })} />
@@ -218,7 +234,7 @@ export function App() {
                     />
                   </Field>
                 ) : (
-                  <Field label="DUE">
+                  <Field label={isEstimate ? 'VALID_UNTIL' : 'DUE'}>
                     <input type="date" value={invoice.due} onChange={(e) => edit({ due: e.target.value })} />
                   </Field>
                 )}
@@ -264,8 +280,8 @@ export function App() {
                 </div>
               ) : (
               <div className="chips">
-                <span className="dim">TERMS:</span>
-                {[0, 7, 14, 30].map((d) => (
+                <span className="dim">{isEstimate ? 'VALID:' : 'TERMS:'}</span>
+                {(isEstimate ? [7, 14, 30, 60] : [0, 7, 14, 30]).map((d) => (
                   <button
                     key={d}
                     className={invoice.due === addDays(invoice.issued, d) ? 'on' : ''}
@@ -396,6 +412,12 @@ export function App() {
                     <input
                       value={settings.prefix}
                       onChange={(e) => setSettings((s) => ({ ...s, prefix: e.target.value }))}
+                    />
+                  </Field>
+                  <Field label="ESTIMATE_PREFIX">
+                    <input
+                      value={settings.estimatePrefix}
+                      onChange={(e) => setSettings((s) => ({ ...s, estimatePrefix: e.target.value }))}
                     />
                   </Field>
                   <Field label="RECEIPT_PREFIX">

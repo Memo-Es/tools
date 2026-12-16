@@ -20,6 +20,8 @@ export const defaultSettings: Settings = {
   next: 1,
   receiptPrefix: 'REC-',
   receiptNext: 1,
+  estimatePrefix: 'EST-',
+  estimateNext: 1,
   template: 'grotesk',
   sender: emptySender,
 }
@@ -34,15 +36,16 @@ export const defaultReceipt: ReceiptFields = {
 }
 
 export const invoiceNote = 'Payment due within 14 days. Thank you.'
+export const estimateNote = 'This estimate is valid for 30 days.'
 
 export function formatNumber(prefix: string, n: number) {
   return prefix + String(n).padStart(4, '0')
 }
 
 export function nextNumber(settings: Settings, kind: Kind) {
-  return kind === 'receipt'
-    ? formatNumber(settings.receiptPrefix, settings.receiptNext)
-    : formatNumber(settings.prefix, settings.next)
+  if (kind === 'receipt') return formatNumber(settings.receiptPrefix, settings.receiptNext)
+  if (kind === 'estimate') return formatNumber(settings.estimatePrefix, settings.estimateNext)
+  return formatNumber(settings.prefix, settings.next)
 }
 
 export function today() {

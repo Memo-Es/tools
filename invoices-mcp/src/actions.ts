@@ -2,7 +2,7 @@
 // hit SAVE_PDF, done here instead through localStorage and a headless page.
 import { randomUUID } from 'node:crypto'
 import { readStore, renderPdf, writeClients, writeSettings } from './browser.js'
-import { addDays, defaultReceipt, emptyParty, invoiceNote, nextNumber, today, totals } from './invoice.js'
+import { addDays, defaultReceipt, emptyParty, estimateNote, invoiceNote, nextNumber, today, totals } from './invoice.js'
 import type { Invoice, Item, Party, TemplateId } from './types.js'
 
 export interface ItemInput {
@@ -109,6 +109,65 @@ export async function createInvoice(input: CreateInvoiceInput): Promise<Document
   return { file, number, total: t.total, currency: invoice.currency }
 }
 
+export interface CreateEstimateInput {
+  client: PartyInput
+  items: ItemInput[]
+  currency?: string
+  taxLabel?: string
+  taxRate?: number | null
+  validForDays?: number
+  issued?: string
+  notes?: string
+  template?: TemplateId
+  number?: string
+}
+
+// An estimate is an invoice that asks for no payment yet: the app draws it
+// with the same templates, with "valid until" where an invoice has its due
+// date, and it counts its own numbers (EST-0001).
+export async function createEstimate(input: CreateEstimateInput): Promise<DocumentResult> {
+  const store = await readStore()
+  const settings = store.settings
+  const previous = store.draft?.kind === 'estimate' ? store.draft : null
+
+  const upcoming = nextNumber(settings, 'estimate')
+  const number = input.number ?? upcoming
+  const issued = input.issued ?? today()
+  const client = resolveParty(input.client, store.clients)
+  const items = toItems(input.items)
+
+  const estimate: Invoice = {
+    kind: 'estimate',
+    receipt: { ...defaultReceipt, ...previous?.receipt },
+    number,
+    issued,
+    due: addDays(issued, input.validForDays ?? 30),
+    currency: input.currency ?? previous?.currency ?? 'MXN',
+    client,
+    items,
+    taxLabel: input.taxLabel ?? previous?.taxLabel ?? 'IVA',
+    taxRate: input.taxRate !== undefined ? input.taxRate : (previous?.taxRate ?? null),
+    notes: input.notes ?? previous?.notes ?? estimateNote,
+  }
+
+  if (input.template && input.template !== settings.template) {
+    await writeSettings({ ...settings, template: input.template })
+  }
+
+  const file = await renderPdf(estimate, `${estimate.number} ${client.name}`)
+
+  if (input.template && input.template !== settings.template) {
+    await writeSettings(settings)
+  }
+  if (number === upcoming) {
+    await writeSettings({ ...settings, estimateNext: settings.estimateNext + 1 })
+  }
+  await writeClients(saveClient(client, store.clients))
+
+  const t = totals(items, estimate.taxRate)
+  return { file, number, total: t.total, currency: estimate.currency }
+}
+
 export interface CreateReceiptInput {
   role: 'payee' | 'payer'
   party: PartyInput
@@ -184,6 +243,7 @@ export async function getSender() {
     template: store.settings.template,
     nextInvoiceNumber: nextNumber(store.settings, 'invoice'),
     nextReceiptNumber: nextNumber(store.settings, 'receipt'),
+    nextEstimateNumber: nextNumber(store.settings, 'estimate'),
   }
 }
 

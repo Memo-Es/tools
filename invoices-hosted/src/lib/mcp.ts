@@ -1,22 +1,24 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import {
+  createEstimate,
   createInvoice,
   createReceipt,
   getSender,
   listClients,
   setSender,
+  type CreateEstimateInput,
   type CreateInvoiceInput,
   type CreateReceiptInput,
 } from './docs'
 
-// The same five tools as ../../../invoices-mcp/src/server.ts, with the same
+// The same six tools as ../../../invoices-mcp/src/server.ts, with the same
 // inputs. What differs is the answer: a PDF can't land in a folder on a laptop
 // from here, so the result carries a link to it, kept for 30 days.
 
-const INSTRUCTIONS = `Invoices makes invoices and receipts as PDFs with the owner's saved details, rendered by their invoices app.
+const INSTRUCTIONS = `Invoices makes invoices, estimates and receipts as PDFs with the owner's saved details, rendered by their invoices app.
 
-Start with get_sender to see the saved FROM details and the numbers that come next, and set_sender if they are empty. A client given by name alone reuses the address and tax id saved the last time. create_invoice and create_receipt each return a link to the PDF; give the owner that link as it is, and don't make a second document for the same request. Each one uses up the next number, so only call them when a document is really wanted.`
+Start with get_sender to see the saved FROM details and the numbers that come next, and set_sender if they are empty. A client given by name alone reuses the address and tax id saved the last time. create_invoice, create_estimate and create_receipt each return a link to the PDF; give the owner that link as it is, and don't make a second document for the same request. Each one uses up the next number of its own kind (invoices, estimates and receipts are numbered separately), so only call them when a document is really wanted.`
 
 const Party = z.object({
   name: z.string().describe('Exact name of a saved client reuses their address and tax id.'),
@@ -55,7 +57,7 @@ export function buildServer(origin: string) {
     {
       title: 'Get your FROM details',
       description:
-        'Your saved sender details (name, address, tax id, bank, mark) and the invoice/receipt numbers that will be used next.',
+        'Your saved sender details (name, address, tax id, bank, mark) and the invoice, estimate and receipt numbers that will be used next.',
       inputSchema: {},
       annotations: { readOnlyHint: true },
     },
@@ -135,6 +137,35 @@ export function buildServer(origin: string) {
       try {
         const result = await createInvoice(args as CreateInvoiceInput)
         return text(saved('invoice', args.client.name, result, origin))
+      } catch (err) {
+        return errorText(err)
+      }
+    },
+  )
+
+  server.registerTool(
+    'create_estimate',
+    {
+      title: 'Create an estimate',
+      description:
+        'Creates an estimate (a quote) with your saved FROM details, a client and line items, renders it with the real app, and returns a link to the PDF. It shows a valid until date instead of a due date and leaves out the bank details. Advances the estimate number, which is counted apart from invoices.',
+      inputSchema: {
+        client: Party,
+        items: z.array(Item).min(1),
+        currency: z.string().optional().describe('ISO code, e.g. MXN, USD. Defaults to the last one used.'),
+        taxLabel: z.string().optional().describe('Defaults to "IVA".'),
+        taxRate: z.number().nullable().optional().describe('Percent, e.g. 16. Omit or null for no tax.'),
+        validForDays: z.number().optional().describe('How many days from the issue date the estimate stays valid. Defaults to 30.'),
+        issued: z.string().optional().describe('ISO date. Defaults to today.'),
+        notes: z.string().optional(),
+        template: z.enum(['editorial', 'mono', 'grotesk']).optional().describe('Defaults to your saved template.'),
+        number: z.string().optional().describe('Override the estimate number instead of using the next one.'),
+      },
+    },
+    async (args) => {
+      try {
+        const result = await createEstimate(args as CreateEstimateInput)
+        return text(saved('estimate', args.client.name, result, origin))
       } catch (err) {
         return errorText(err)
       }

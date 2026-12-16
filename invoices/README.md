@@ -1,6 +1,6 @@
 # invoices
 
-A small web app for making invoices and receipts for clients and collaborators. Fill in the form on the right, watch the page update on the left, save it as a PDF.
+A small web app for making invoices, estimates and receipts for clients and collaborators. Fill in the form on the right, watch the page update on the left, save it as a PDF.
 
 ![The app with the Grotesk template](docs/screenshot.png)
 
@@ -27,6 +27,10 @@ Open http://localhost:5173.
 
 **NEW** starts a blank invoice with the next number and keeps your currency, tax and notes.
 
+### Estimates
+
+Switch the top bar to **ESTIMATE** to quote a job before it starts. An estimate uses the same three templates as an invoice, with the title *Estimate*, **VALID_UNTIL** where an invoice has **DUE** (30 days after the issue date, with buttons for 7, 14, 30 and 60 days) and no bank details. Estimates are numbered separately from invoices (`EST-0001`), and the prefix is under **FROM**.
+
 ### Receipts
 
 Switch the top bar from **INVOICE** to **RECEIPT** for a signed proof of payment, in Spanish (**ES**) or English (**EN**).
@@ -39,7 +43,7 @@ Switch the top bar from **INVOICE** to **RECEIPT** for a signed proof of payment
 
 The total is written out in words, the way Mexican receipts do: *CIENTO NOVENTA Y CUATRO MIL QUINIENTOS OCHO PESOS 00/100 M.N.* Receipts are numbered separately from invoices (`REC-0001`), and **NEW** keeps the receipt details, so next month's rent is a date change.
 
-Open `/?demo=mono` (or `editorial`, `grotesk`, `receipt`) in dev to load sample data. This replaces the current draft.
+Open `/?demo=mono` (or `editorial`, `grotesk`, `estimate`, `receipt`) in dev to load sample data. This replaces the current draft.
 
 ### From a chat
 

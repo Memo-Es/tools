@@ -5,7 +5,7 @@
 // hand if that file changes.
 
 export type TemplateId = 'editorial' | 'mono' | 'grotesk'
-export type Kind = 'invoice' | 'receipt'
+export type Kind = 'invoice' | 'receipt' | 'estimate'
 export type Lang = 'es' | 'en'
 
 export interface Party {
@@ -59,6 +59,8 @@ export interface Settings {
   next: number
   receiptPrefix: string
   receiptNext: number
+  estimatePrefix: string
+  estimateNext: number
   template: TemplateId
   sender: Sender
 }

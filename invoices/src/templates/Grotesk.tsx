@@ -1,4 +1,4 @@
-import { amount, lines, longDate, money, totals } from '../lib/invoice'
+import { amount, docWords, lines, longDate, money, totals } from '../lib/invoice'
 import type { Party, TemplateProps } from '../lib/types'
 
 function PartyBlock({ title, party }: { title: string; party: Party }) {
@@ -29,13 +29,15 @@ function PartyBlock({ title, party }: { title: string; party: Party }) {
 
 export function Grotesk({ invoice, sender }: TemplateProps) {
   const t = totals(invoice)
+  const words = docWords(invoice.kind)
+  const estimate = invoice.kind === 'estimate'
   const n = invoice.number.match(/\d+$/)?.[0] ?? invoice.number
 
   return (
     <div className="paper gr">
       <div className="gr-2 gr-big">
         <span>{sender.name}</span>
-        <span>Invoice</span>
+        <span>{words.title}</span>
       </div>
 
       <div className="gr-2 gr-parties">
@@ -95,11 +97,11 @@ export function Grotesk({ invoice, sender }: TemplateProps) {
         <div className="gr-num">#{n}</div>
         <dl className="gr-kv gr-tiny">
           <div>
-            <dt>Invoice Number</dt>
+            <dt>{words.number}</dt>
             <dd>{invoice.number}</dd>
           </div>
           <div>
-            <dt>Invoice Date</dt>
+            <dt>{words.date}</dt>
             <dd>{longDate(invoice.issued)}</dd>
           </div>
         </dl>
@@ -107,18 +109,22 @@ export function Grotesk({ invoice, sender }: TemplateProps) {
 
       <div className="gr-2 gr-pay">
         <div>
-          <div className="gr-head">Bank Details</div>
-          <div>
-            {lines(sender.bank).map((l, i) => (
-              <div key={i}>{l}</div>
-            ))}
-          </div>
+          {!estimate && (
+            <>
+              <div className="gr-head">Bank Details</div>
+              <div>
+                {lines(sender.bank).map((l, i) => (
+                  <div key={i}>{l}</div>
+                ))}
+              </div>
+            </>
+          )}
         </div>
         <div>
           <div className="gr-head">Terms</div>
           <dl className="gr-kv">
             <div>
-              <dt>Due Date</dt>
+              <dt>{estimate ? 'Valid Until' : 'Due Date'}</dt>
               <dd>{longDate(invoice.due)}</dd>
             </div>
           </dl>

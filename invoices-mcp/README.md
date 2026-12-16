@@ -6,7 +6,7 @@ An MCP server for [invoices](../invoices), so I can say "invoice Acme Studio for
 
 Invoices has no backend. Everything it knows lives in one browser's localStorage, which is right for a tool I open and fill in by hand, and wrong for a tool I want to drive from a chat. This gives a chat client the same form, through a real page instead of a copy of its rules.
 
-It runs on the computer where the chat client is. [`../invoices-hosted`](../invoices-hosted) is the same five tools on Vercel, added to Claude by its address.
+It runs on the computer where the chat client is. [`../invoices-hosted`](../invoices-hosted) is the same six tools on Vercel, added to Claude by its address.
 
 ## Usage
 
@@ -31,10 +31,11 @@ Point an MCP client at `invoices-mcp/dist/index.js`. In Claude Desktop or Claude
 
 Tools:
 
-- **get_sender** your saved FROM details and the next invoice/receipt number.
+- **get_sender** your saved FROM details and the next invoice, estimate and receipt numbers.
 - **set_sender** update them. Saved for every document after, same as the app.
 - **list_clients** clients and people you've invoiced or issued a receipt to before.
 - **create_invoice** a client and line items in, a PDF out. Advances the invoice number.
+- **create_estimate** a client and line items in, a PDF out. It shows a valid until date (30 days unless `validForDays` says otherwise) and no bank details. Advances the estimate number.
 - **create_receipt** a role (payee or payer), the other party, and either items or a flat amount. Advances the receipt number.
 
 A client given by name alone reuses their saved address and tax id, the way typing a known name into the app's NAME field does.
