@@ -12,13 +12,14 @@ import {
   type CreateReceiptInput,
 } from './docs'
 
-// The same six tools as ../../../invoices-mcp/src/server.ts, with the same
-// inputs. What differs is the answer: a PDF can't land in a folder on a laptop
+// Three tools for the owner's details and clients plus one, create_document, for
+// all three kinds of document, so a new kind is a new value and not a new tool.
+// invoices-mcp still has one create tool per kind. What differs is the answer: a PDF can't land in a folder on a laptop
 // from here, so the result carries a link to it, kept for 30 days.
 
 const INSTRUCTIONS = `Invoices makes invoices, estimates and receipts as PDFs with the owner's saved details, rendered by their invoices app.
 
-Start with get_sender to see the saved FROM details and the numbers that come next, and set_sender if they are empty. A client given by name alone reuses the address and tax id saved the last time. create_invoice, create_estimate and create_receipt each return a link to the PDF; give the owner that link as it is, and don't make a second document for the same request. Each one uses up the next number of its own kind (invoices, estimates and receipts are numbered separately), so only call them when a document is really wanted.`
+Start with get_sender to see the saved FROM details and the numbers that come next, and set_sender if they are empty. A client given by name alone reuses the address and tax id saved the last time. create_document makes an invoice, an estimate or a receipt, chosen with kind, and returns a link to the PDF; give the owner that link as it is, and don't make a second document for the same request. Each one uses up the next number of its own kind (invoices, estimates and receipts are numbered separately), so only call them when a document is really wanted.`
 
 const Party = z.object({
   name: z.string().describe('Exact name of a saved client reuses their address and tax id.'),
@@ -115,94 +116,47 @@ export function buildServer(origin: string) {
   )
 
   server.registerTool(
-    'create_invoice',
+    'create_document',
     {
-      title: 'Create an invoice',
+      title: 'Create an invoice, estimate or receipt',
       description:
-        'Creates an invoice with your saved FROM details, a client and line items, renders it with the real app, and returns a link to the PDF. Advances the invoice number the way SAVE_PDF does.',
+        'Creates one document with your saved FROM details, renders it with the real app, and returns a link to the PDF. kind says which: invoice (asks for payment, has a due date and your bank details), estimate (a quote, has a valid until date and no bank details) or receipt (proof of a payment). Each kind has its own numbering and advances its own number.',
       inputSchema: {
-        client: Party,
-        items: z.array(Item).min(1),
+        kind: z.enum(['invoice', 'estimate', 'receipt']),
+        client: Party.describe('Who it is for. For a receipt, the other side: who paid you, or who you paid.'),
+        items: z.array(Item).optional().describe('Required for an invoice or estimate. A receipt can give amount instead.'),
         currency: z.string().optional().describe('ISO code, e.g. MXN, USD. Defaults to the last one used.'),
         taxLabel: z.string().optional().describe('Defaults to "IVA".'),
         taxRate: z.number().nullable().optional().describe('Percent, e.g. 16. Omit or null for no tax.'),
-        dueInDays: z.number().optional().describe('Defaults to 14.'),
         issued: z.string().optional().describe('ISO date. Defaults to today.'),
         notes: z.string().optional(),
-        template: z.enum(['editorial', 'mono', 'grotesk']).optional().describe('Defaults to your saved template.'),
-        number: z.string().optional().describe('Override the invoice number instead of using the next one.'),
+        number: z.string().optional().describe('Override the number instead of using the next one for this kind.'),
+        template: z.enum(['editorial', 'mono', 'grotesk']).optional().describe('Invoice and estimate only. Defaults to your saved template.'),
+        dueInDays: z.number().optional().describe('Invoice only. Defaults to 14.'),
+        validForDays: z.number().optional().describe('Estimate only. Days from the issue date the estimate stays valid. Defaults to 30.'),
+        role: z.enum(['payee', 'payer']).optional().describe('Receipt only, required. payee: someone paid you, you sign. payer: you paid them, they sign.'),
+        lang: z.enum(['es', 'en']).optional().describe("Receipt only. Defaults to Spanish, or the last receipt's language."),
+        amount: z.number().optional().describe('Receipt only. A flat total when there is no item breakdown.'),
+        description: z.string().optional().describe('Receipt only. Used with amount as the single line item.'),
+        title: z.string().optional().describe('Receipt only. Replaces the heading, e.g. "Recibo de arrendamiento".'),
+        concept: z.string().optional().describe('Receipt only. Finishes "... por concepto de / for ...". Defaults to the item names.'),
+        method: z.string().optional().describe('Receipt only. efectivo, transferencia, cheque, or anything else.'),
+        place: z.string().optional().describe('Receipt only, e.g. "Guadalajara, Jal."'),
       },
     },
     async (args) => {
       try {
-        const result = await createInvoice(args as CreateInvoiceInput)
-        return text(saved('invoice', args.client.name, result, origin))
-      } catch (err) {
-        return errorText(err)
-      }
-    },
-  )
-
-  server.registerTool(
-    'create_estimate',
-    {
-      title: 'Create an estimate',
-      description:
-        'Creates an estimate (a quote) with your saved FROM details, a client and line items, renders it with the real app, and returns a link to the PDF. It shows a valid until date instead of a due date and leaves out the bank details. Advances the estimate number, which is counted apart from invoices.',
-      inputSchema: {
-        client: Party,
-        items: z.array(Item).min(1),
-        currency: z.string().optional().describe('ISO code, e.g. MXN, USD. Defaults to the last one used.'),
-        taxLabel: z.string().optional().describe('Defaults to "IVA".'),
-        taxRate: z.number().nullable().optional().describe('Percent, e.g. 16. Omit or null for no tax.'),
-        validForDays: z.number().optional().describe('How many days from the issue date the estimate stays valid. Defaults to 30.'),
-        issued: z.string().optional().describe('ISO date. Defaults to today.'),
-        notes: z.string().optional(),
-        template: z.enum(['editorial', 'mono', 'grotesk']).optional().describe('Defaults to your saved template.'),
-        number: z.string().optional().describe('Override the estimate number instead of using the next one.'),
-      },
-    },
-    async (args) => {
-      try {
-        const result = await createEstimate(args as CreateEstimateInput)
-        return text(saved('estimate', args.client.name, result, origin))
-      } catch (err) {
-        return errorText(err)
-      }
-    },
-  )
-
-  server.registerTool(
-    'create_receipt',
-    {
-      title: 'Create a receipt',
-      description:
-        'Creates a signed receipt (ES or EN) for money received or paid, renders it with the real app, and returns a link to the PDF. Give either items or a flat amount.',
-      inputSchema: {
-        role: z
-          .enum(['payee', 'payer'])
-          .describe('payee: someone paid you, you sign. payer: you paid them, they sign.'),
-        party: Party.describe('The other side: who paid, or who you paid.'),
-        lang: z.enum(['es', 'en']).optional().describe("Defaults to Spanish, or the last receipt's language."),
-        items: z.array(Item).optional(),
-        amount: z.number().optional().describe('A flat total when there is no item breakdown.'),
-        description: z.string().optional().describe('Used with amount as the single line item.'),
-        currency: z.string().optional(),
-        taxLabel: z.string().optional(),
-        taxRate: z.number().nullable().optional(),
-        title: z.string().optional().describe('Replaces the heading, e.g. "Recibo de arrendamiento".'),
-        concept: z.string().optional().describe('Finishes "... por concepto de / for ...". Defaults to the item names.'),
-        method: z.string().optional().describe('efectivo, transferencia, cheque, or anything else.'),
-        place: z.string().optional().describe('e.g. "Guadalajara, Jal."'),
-        issued: z.string().optional().describe('ISO date. Defaults to today.'),
-        notes: z.string().optional(),
-        number: z.string().optional(),
-      },
-    },
-    async (args) => {
-      try {
-        const result = await createReceipt(args as CreateReceiptInput)
-        return text(saved('receipt', args.party.name, result, origin))
+        const { kind, client, items } = args
+        if (kind === 'receipt') {
+          if (!args.role) throw new Error('A receipt needs role: payee if someone paid you, payer if you paid them.')
+          const { kind: _k, client: _c, ...rest } = args
+          const result = await createReceipt({ ...rest, party: client } as CreateReceiptInput)
+          return text(saved(kind, client.name, result, origin))
+        }
+        if (!items?.length) throw new Error(`An ${kind} needs at least one item.`)
+        const input = { ...args, items } as CreateInvoiceInput & CreateEstimateInput
+        const result = kind === 'estimate' ? await createEstimate(input) : await createInvoice(input)
+        return text(saved(kind, client.name, result, origin))
       } catch (err) {
         return errorText(err)
       }
