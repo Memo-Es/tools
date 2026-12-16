@@ -1,6 +1,6 @@
 import { getStore } from '@/lib/store'
 
-// A PDF made by create_invoice or create_receipt. The id in the address is 24
+// A PDF made by create_document. The id in the address is 24
 // random bytes, so the link is the only way to it, and it stops working after
 // 30 days.
 export const dynamic = 'force-dynamic'
