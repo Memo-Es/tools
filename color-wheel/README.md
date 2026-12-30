@@ -18,7 +18,7 @@ Open `index.html` in a browser, there is no build step.
 
 ## Use it from Claude
 
-The same palettes are available to an agent over MCP at `https://tools.memoesparza.com/api/mcp`. In Claude, add it as a custom connector with that address. There is nothing to sign in to.
+The same palettes are available to an agent over MCP at `https://tools.memoesparza.com/api/mcp.json`. In Claude, add it as a custom connector with that address. There is nothing to sign in to. The address ends in `.json` because the site redirects every other address without a dot to one with a trailing slash, and Claude's connector check did not find the server through that redirect.
 
 | Tool | What it does |
 | --- | --- |
