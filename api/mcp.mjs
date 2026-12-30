@@ -15,9 +15,21 @@ const WHEEL = 'https://tools.memoesparza.com/color-wheel/'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Mcp-Protocol-Version, Mcp-Session-Id',
-  'Access-Control-Expose-Headers': 'Mcp-Session-Id',
+  'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type, Mcp-Protocol-Version, Mcp-Session-Id, Last-Event-ID',
+  'Access-Control-Expose-Headers': 'WWW-Authenticate, Mcp-Session-Id',
+}
+
+// One line a request in the function's logs, so a client that cannot connect
+// shows what it sent and what it was told.
+function note(req, extra = {}) {
+  console.log(JSON.stringify({
+    mcp: req.method,
+    ua: req.headers.get('user-agent'),
+    accept: req.headers.get('accept'),
+    origin: req.headers.get('origin'),
+    ...extra,
+  }))
 }
 
 const INSTRUCTIONS = `Color wheel builds palettes the way the color wheel tool at ${WHEEL} does. Give make_palette a base colour and a harmony and it returns named colours with their values and contrast. color_scale returns a 50 to 950 scale (or shades, tints and tones) for one colour, check_contrast gives the WCAG ratio for a pair, describe_color gives one colour in every format, and export_palette returns the palette as CSS, SCSS, JSON, a Tailwind config, SVG or a hex array. Every palette result carries a link that opens the wheel on that palette, so give it to the person as it is.`
@@ -206,23 +218,23 @@ export async function POST(req) {
   // The transport answers 406 unless the client accepts both JSON and an event
   // stream. This server only ever answers with JSON, so a client that asks for
   // one or neither is not turned away, which a connector check may do.
-  const accept = req.headers.get('accept') || ''
-  if (!(accept.includes('application/json') && accept.includes('text/event-stream'))) {
-    const headers = new Headers(req.headers)
-    headers.set('accept', 'application/json, text/event-stream')
-    req = new Request(req.url, { method: 'POST', headers, body: await req.text() })
-  }
+  const body = await req.text()
+  let rpc = 'unparsed'
+  try { rpc = JSON.parse(body).method || 'response' } catch { /* logged as unparsed */ }
+  const headers = new Headers(req.headers)
+  headers.set('accept', 'application/json, text/event-stream')
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
   await buildServer().connect(transport)
-  const response = await transport.handleRequest(req)
-  const headers = new Headers(response.headers)
-  for (const [k, v] of Object.entries(CORS)) headers.set(k, v)
-  return new Response(response.body, { status: response.status, headers })
+  const response = await transport.handleRequest(new Request(req.url, { method: 'POST', headers, body }))
+  note(req, { rpc, status: response.status })
+  const out = new Headers(response.headers)
+  for (const [k, v] of Object.entries(CORS)) out.set(k, v)
+  return new Response(response.body, { status: response.status, headers: out })
 }
 
 // A stateless server has no stream to open and no session to end. 405 is how
 // the spec says "not offered here", and clients carry on with POST alone.
-const notAllowed = () => new Response(null, { status: 405, headers: { Allow: 'POST, OPTIONS', ...CORS } })
+const notAllowed = (req) => { note(req, { status: 405 }); return new Response(null, { status: 405, headers: { Allow: 'POST, OPTIONS', ...CORS } }) }
 export const GET = notAllowed
 export const DELETE = notAllowed
-export const OPTIONS = () => new Response(null, { status: 204, headers: CORS })
+export const OPTIONS = (req) => { note(req, { status: 204 }); return new Response(null, { status: 204, headers: CORS }) }
