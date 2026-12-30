@@ -203,6 +203,15 @@ export function buildServer() {
 }
 
 export async function POST(req) {
+  // The transport answers 406 unless the client accepts both JSON and an event
+  // stream. This server only ever answers with JSON, so a client that asks for
+  // one or neither is not turned away, which a connector check may do.
+  const accept = req.headers.get('accept') || ''
+  if (!(accept.includes('application/json') && accept.includes('text/event-stream'))) {
+    const headers = new Headers(req.headers)
+    headers.set('accept', 'application/json, text/event-stream')
+    req = new Request(req.url, { method: 'POST', headers, body: await req.text() })
+  }
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
   await buildServer().connect(transport)
   const response = await transport.handleRequest(req)
